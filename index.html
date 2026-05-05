@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resto Pertigaan - Aplikasi Pemesanan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide-react/0.263.1/lucide-react.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+        body { font-family: 'Poppins', sans-serif; }
+        .qris-gradient { background: linear-gradient(135deg, #003057 0%, #004b87 100%); }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="app" class="max-w-md mx-auto min-h-screen bg-white shadow-xl relative overflow-hidden">
+        <!-- Rendered by JavaScript -->
+    </div>
+
+    <script>
+        // State Management
+        let currentState = 'login-choice'; // login-choice, login-customer, login-staff, menu, qris, staff-dashboard
+        let currentUser = null;
+        let tableNumber = "";
+        let cart = [];
+        let transactions = []; // Data transaksi global (simulasi database)
+
+        const menuItems = [
+            { id: 1, name: "Ayam Bakar", price: 25000, img: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?w=200" },
+            { id: 2, name: "BBQ", price: 20000, img: "https://images.unsplash.com/photo-1529193591184-b1d58069ecdd?w=200" },
+            { id: 3, name: "Es Teh Manis", price: 5000, img: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=200" }
+        ];
+
+        function render() {
+            const app = document.getElementById('app');
+            app.innerHTML = '';
+
+            switch(currentState) {
+                case 'login-choice':
+                    app.innerHTML = renderLoginChoice();
+                    break;
+                case 'login-customer':
+                    app.innerHTML = renderLoginCustomer();
+                    break;
+                case 'login-staff':
+                    app.innerHTML = renderLoginStaff();
+                    break;
+                case 'menu':
+                    app.innerHTML = renderMenu();
+                    break;
+                case 'qris':
+                    app.innerHTML = renderQRIS();
+                    break;
+                case 'staff-dashboard':
+                    app.innerHTML = renderStaffDashboard();
+                    break;
+            }
+        }
+
+        // --- View Components ---
+
+        function renderLoginChoice() {
+            return `
+                <div class="flex flex-col items-center justify-center h-screen p-8 text-center">
+                    <div class="mb-8">
+                        <h1 class="text-3xl font-bold text-orange-600">Resto Pertigaan</h1>
+                        <p class="text-gray-500">Nasi Kebuli Mantap & Nikmat</p>
+                    </div>
+                    <div class="w-full space-y-4">
+                        <button onclick="setState('login-customer')" class="w-full py-4 bg-orange-500 text-white rounded-2xl font-semibold shadow-lg hover:bg-orange-600 transition">Masuk sebagai Pelanggan</button>
+                        <button onclick="setState('login-staff')" class="w-full py-4 bg-gray-800 text-white rounded-2xl font-semibold shadow-lg hover:bg-gray-900 transition">Masuk sebagai Staf</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLoginCustomer() {
+            return `
+                <div class="p-8 flex flex-col h-screen">
+                    <button onclick="setState('login-choice')" class="mb-8 text-gray-500 flex items-center">← Kembali</button>
+                    <h2 class="text-2xl font-bold mb-2">Selamat Datang!</h2>
+                    <p class="text-gray-500 mb-8">Silakan masukkan nomor meja Anda untuk mulai memesan.</p>
+                    <input type="number" id="input-meja" placeholder="Nomor Meja (Contoh: 05)" class="w-full p-4 border rounded-xl mb-4 focus:ring-2 focus:ring-orange-500 outline-none">
+                    <button onclick="loginCustomer()" class="w-full py-4 bg-orange-500 text-white rounded-xl font-bold shadow-md">Buka Menu</button>
+                </div>
+            `;
+        }
+
+        function renderLoginStaff() {
+            return `
+                <div class="p-8 flex flex-col h-screen">
+                    <button onclick="setState('login-choice')" class="mb-8 text-gray-500 flex items-center">← Kembali</button>
+                    <h2 class="text-2xl font-bold mb-2">Login Staf</h2>
+                    <p class="text-gray-500 mb-8">Area khusus manajemen Resto Pertigaan.</p>
+                    <div class="space-y-4">
+                        <input type="text" id="staff-user" placeholder="Username" class="w-full p-4 border rounded-xl outline-none">
+                        <input type="password" id="staff-pass" placeholder="Password" class="w-full p-4 border rounded-xl outline-none">
+                        <button onclick="loginStaff()" class="w-full py-4 bg-gray-800 text-white rounded-xl font-bold shadow-md">Masuk Admin</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderMenu() {
+            let total = cart.reduce((sum, item) => sum + item.price, 0);
+            return `
+                <div class="pb-32">
+                    <div class="p-6 bg-orange-500 text-white">
+                        <div class="flex justify-between items-center mb-4">
+                            <h2 class="text-xl font-bold">Menu Pertigaan</h2>
+                            <span class="bg-white text-orange-500 px-3 py-1 rounded-full text-sm font-bold">Meja ${tableNumber}</span>
+                        </div>
+                        <p class="text-orange-100">Pilih nasi kebuli dan menu favoritmu.</p>
+                    </div>
+                    
+                    <div class="p-6 space-y-4">
+                        ${menuItems.map(item => `
+                            <div class="flex items-center bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                                <img src="${item.img}" class="w-20 h-20 rounded-xl object-cover mr-4">
+                                <div class="flex-1">
+                                    <h4 class="font-bold text-gray-800">${item.name}</h4>
+                                    <p class="text-orange-600 font-semibold">Rp ${item.price.toLocaleString('id-ID')}</p>
+                                </div>
+                                <button onclick="addToCart(${item.id})" class="bg-orange-100 text-orange-600 p-2 rounded-lg font-bold">+</button>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    ${cart.length > 0 ? `
+                        <div class="fixed bottom-0 max-w-md w-full bg-white border-t p-6 shadow-2xl">
+                            <div class="flex justify-between items-center mb-4">
+                                <div>
+                                    <p class="text-sm text-gray-500">${cart.length} Item terpilih</p>
+                                    <p class="text-xl font-bold text-gray-800">Rp ${total.toLocaleString('id-ID')}</p>
+                                </div>
+                                <button onclick="setState('qris')" class="bg-orange-500 text-white px-8 py-3 rounded-xl font-bold">Bayar Sekarang</button>
+                            </div>
+                        </div>
+                    ` : ''}
+                    <button onclick="setState('login-choice')" class="block w-full text-center py-4 text-gray-400 text-sm">Keluar</button>
+                </div>
+            `;
+        }
+
+        function renderQRIS() {
+            let total = cart.reduce((sum, item) => sum + item.price, 0);
+            return `
+                <div class="flex flex-col items-center p-8 bg-white h-screen">
+                    <button onclick="setState('menu')" class="self-start mb-6 text-gray-500">← Kembali ke Menu</button>
+                    <div class="w-full qris-gradient p-6 rounded-3xl text-white text-center shadow-xl mb-8">
+                        <h3 class="text-2xl font-bold mb-1 italic">QRIS</h3>
+                        <p class="text-xs opacity-80 mb-4 font-mono">GPN - PEMBAYARAN DIGITAL</p>
+                        <div class="bg-white p-4 rounded-xl inline-block mb-4">
+                            <!-- SVG QR MOCKUP -->
+                            <svg width="150" height="150" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2">
+                                <path d="M3 3h4v4H3zM17 3h4v4h-4zM3 17h4v4H3zM9 3h2v2H9zM13 3h2v2h-2zM9 7h2v2H9zM13 7h2v2h-2zM3 9h2v2H3zM3 13h2v2H3zM7 9h2v2H7zM7 13h2v2H7zM11 9h2v2h-2zM15 9h2v2h-2zM11 13h2v2h-2zM15 13h2v2h-2zM17 9h2v2h-4zM17 13h2v2h-4zM21 9v10h-2v2h-4v-2h-2v2h-2v-4h4v-2h2v-2h2z"></path>
+                            </svg>
+                        </div>
+                        <p class="text-sm font-semibold">RESTO PERTIGAAN</p>
+                        <p class="text-lg font-bold mt-2">Rp ${total.toLocaleString('id-ID')}</p>
+                    </div>
+                    <p class="text-center text-gray-500 text-sm mb-8 italic">Silakan scan kode QR di atas untuk menyelesaikan pembayaran</p>
+                    <button onclick="processPayment()" class="w-full py-4 bg-blue-600 text-white rounded-xl font-bold shadow-lg">Konfirmasi Sudah Bayar</button>
+                </div>
+            `;
+        }
+
+        function renderStaffDashboard() {
+            return `
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-8">
+                        <h2 class="text-2xl font-bold">Panel Staf</h2>
+                        <button onclick="setState('login-choice')" class="text-red-500 text-sm font-bold">Logout</button>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <h3 class="font-bold text-gray-600 uppercase text-xs tracking-widest">Transaksi Terbaru</h3>
+                        ${transactions.length === 0 ? `
+                            <div class="py-20 text-center text-gray-400">
+                                <p>Belum ada transaksi masuk.</p>
+                            </div>
+                        ` : transactions.slice().reverse().map(tx => `
+                            <div class="bg-white border p-4 rounded-xl shadow-sm">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div>
+                                        <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded">MEJA ${tx.table}</span>
+                                        <p class="text-xs text-gray-400 mt-1">${tx.time}</p>
+                                    </div>
+                                    <p class="font-bold text-green-600">Rp ${tx.amount.toLocaleString('id-ID')}</p>
+                                </div>
+                                <div class="text-sm text-gray-600 border-t pt-2 mt-2">
+                                    ${tx.items.map(i => i.name).join(', ')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- Logic Functions ---
+
+        window.setState = (s) => {
+            currentState = s;
+            render();
+        };
+
+        window.loginCustomer = () => {
+            const val = document.getElementById('input-meja').value;
+            if(!val) return alert("Masukkan nomor meja!");
+            tableNumber = val;
+            cart = [];
+            setState('menu');
+        };
+
+        window.loginStaff = () => {
+            const user = document.getElementById('staff-user').value;
+            const pass = document.getElementById('staff-pass').value;
+            if(user === 'admin' && pass === 'admin') {
+                setState('staff-dashboard');
+            } else {
+                alert("Login Gagal! Gunakan admin/admin");
+            }
+        };
+
+        window.addToCart = (id) => {
+            const item = menuItems.find(m => m.id === id);
+            cart.push(item);
+            render();
+        };
+
+        window.processPayment = () => {
+            const total = cart.reduce((sum, item) => sum + item.price, 0);
+            const now = new Date();
+            const timeStr = now.getHours() + ":" + String(now.getMinutes()).padStart(2, '0');
+            
+            // Simpan transaksi ke "Database"
+            transactions.push({
+                id: Date.now(),
+                table: tableNumber,
+                amount: total,
+                items: [...cart],
+                time: timeStr
+            });
+
+            alert("Pembayaran Berhasil! Pesanan Anda sedang diproses.");
+            cart = [];
+            setState('login-choice');
+        };
+
+        // Initial Render
+        window.onload = render;
+    </script>
+</body>
+</html>
