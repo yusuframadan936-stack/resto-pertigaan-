@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resto Pertigaan - Nasi Kebuli & Grill</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+        body { font-family: 'Poppins', sans-serif; background-color: #f8fafc; }
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .qris-box { border: 2px solid #000; padding: 10px; background: white; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <div id="app" class="max-w-md mx-auto min-h-screen shadow-2xl bg-white relative overflow-hidden">
+        <!-- Area Konten Dinamis -->
+        <main id="main-content" class="pb-20"></main>
+    </div>
+
+    <script>
+        // Data Global & State
+        let state = {
+            view: 'landing', // landing, login-customer, login-staff, menu, checkout, staff-dashboard
+            user: null,
+            cart: [],
+            transactions: JSON.parse(localStorage.getItem('resto_transactions')) || []
+        };
+
+        const menuItems = [
+            { id: 1, name: "Nasi Kebuli Ayam Bakar", price: 25000, img: "https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=200" },
+            { id: 2, name: "Nasi Kebuli BBQ", price: 20000, img: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=200" },
+            { id: 3, name: "Es Teh Manis", price: 5000, img: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=200" }
+        ];
+
+        // Navigasi & Render
+        function render() {
+            const container = document.getElementById('main-content');
+            
+            switch(state.view) {
+                case 'landing':
+                    container.innerHTML = `
+                        <div class="flex flex-col items-center justify-center h-screen p-6 text-center">
+                            <div class="w-24 h-24 bg-orange-500 rounded-full flex items-center justify-center mb-6 shadow-lg">
+                                <i class="fas fa-utensils text-white text-4xl"></i>
+                            </div>
+                            <h1 class="text-3xl font-bold text-slate-800 mb-2">Resto Pertigaan</h1>
+                            <p class="text-slate-500 mb-10">Citarasa Kebuli Autentik</p>
+                            <button onclick="navigate('login-customer')" class="w-full bg-orange-500 text-white py-4 rounded-2xl font-bold mb-4 shadow-md active:scale-95 transition">Masuk sebagai Pelanggan</button>
+                            <button onclick="navigate('login-staff')" class="w-full border-2 border-slate-200 text-slate-600 py-4 rounded-2xl font-bold active:scale-95 transition">Login Staf</button>
+                        </div>
+                    `;
+                    break;
+
+                case 'login-customer':
+                    container.innerHTML = `
+                        <div class="p-8">
+                            <button onclick="navigate('landing')" class="mb-8 text-slate-500"><i class="fas fa-arrow-left"></i> Kembali</button>
+                            <h2 class="text-2xl font-bold mb-6">Daftar Meja</h2>
+                            <div class="space-y-4">
+                                <label class="block text-sm font-medium text-slate-700">Nomor Meja Anda</label>
+                                <select id="table-number" class="w-full p-4 border rounded-xl bg-slate-50 outline-orange-500">
+                                    ${[1,2,3,4,5,6,7,8,9,10].map(n => `<option value="${n}">Meja Nomor ${n}</option>`).join('')}
+                                </select>
+                                <button onclick="loginCustomer()" class="w-full bg-orange-600 text-white py-4 rounded-xl font-bold shadow-lg">Mulai Memesan</button>
+                            </div>
+                        </div>
+                    `;
+                    break;
+
+                case 'login-staff':
+                    container.innerHTML = `
+                        <div class="p-8">
+                            <button onclick="navigate('landing')" class="mb-8 text-slate-500"><i class="fas fa-arrow-left"></i> Kembali</button>
+                            <h2 class="text-2xl font-bold mb-2">Login Staf</h2>
+                            <p class="text-slate-500 mb-6">Khusus admin Resto Pertigaan</p>
+                            <div class="space-y-4">
+                                <input type="text" id="username" placeholder="Username" class="w-full p-4 border rounded-xl bg-slate-50 outline-orange-500">
+                                <input type="password" id="password" placeholder="Password" class="w-full p-4 border rounded-xl bg-slate-50 outline-orange-500">
+                                <button onclick="loginStaff()" class="w-full bg-slate-800 text-white py-4 rounded-xl font-bold shadow-lg">Masuk Dashboard</button>
+                                <p class="text-xs text-center text-slate-400 mt-4">Hint: admin / admin</p>
+                            </div>
+                        </div>
+                    `;
+                    break;
+
+                case 'menu':
+                    const totalCart = state.cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+                    container.innerHTML = `
+                        <header class="p-6 bg-white sticky top-0 z-10 border-b flex justify-between items-center">
+                            <div>
+                                <h2 class="font-bold text-xl">Menu Utama</h2>
+                                <span class="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded">Meja ${state.user.table}</span>
+                            </div>
+                            <button onclick="logout()" class="text-red-500 text-sm font-medium">Keluar</button>
+                        </header>
+                        <div class="p-4 space-y-4">
+                            ${menuItems.map(item => `
+                                <div class="flex items-center bg-white p-3 rounded-2xl border border-slate-100 shadow-sm">
+                                    <img src="${item.img}" class="w-20 h-20 rounded-xl object-cover mr-4">
+                                    <div class="flex-1">
+                                        <h3 class="font-bold text-slate-800">${item.name}</h3>
+                                        <p class="text-orange-600 font-bold">Rp ${item.price.toLocaleString()}</p>
+                                    </div>
+                                    <button onclick="addToCart(${item.id})" class="bg-orange-500 text-white w-10 h-10 rounded-full shadow-md active:scale-90">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                        ${state.cart.length > 0 ? `
+                            <div class="fixed bottom-0 max-w-md w-full p-4 glass border-t animate-bounce-in">
+                                <div class="flex justify-between items-center mb-4">
+                                    <span class="text-slate-500">${state.cart.length} item dipilih</span>
+                                    <span class="text-xl font-bold">Rp ${totalCart.toLocaleString()}</span>
+                                </div>
+                                <button onclick="navigate('checkout')" class="w-full bg-green-600 text-white py-4 rounded-xl font-bold shadow-lg">Bayar via QRIS</button>
+                            </div>
+                        ` : ''}
+                    `;
+                    break;
+
+                case 'checkout':
+                    const finalTotal = state.cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+                    container.innerHTML = `
+                        <div class="p-6 text-center">
+                            <h2 class="text-2xl font-bold mb-6">Pembayaran QRIS</h2>
+                            <div class="bg-white p-4 rounded-3xl border-2 border-slate-100 inline-block mb-6 shadow-xl">
+                                <div class="qris-box flex flex-col items-center">
+                                    <p class="text-xs font-bold mb-1">QRIS - RESTO PERTIGAAN</p>
+                                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=RestoPertigaan_${finalTotal}" class="w-48 h-48 mb-2">
+                                    <p class="text-[10px] text-slate-400 uppercase tracking-widest">NMID: ID1234567890</p>
+                                </div>
+                            </div>
+                            <div class="text-left bg-slate-50 p-4 rounded-xl mb-6">
+                                <p class="text-sm text-slate-500 mb-2">Rincian:</p>
+                                ${state.cart.map(i => `<div class="flex justify-between text-sm"><span>${i.name} x${i.qty}</span><span>Rp ${(i.price * i.qty).toLocaleString()}</span></div>`).join('')}
+                                <div class="border-t mt-2 pt-2 flex justify-between font-bold"><span>Total</span><span>Rp ${finalTotal.toLocaleString()}</span></div>
+                            </div>
+                            <button onclick="confirmPayment()" class="w-full bg-blue-600 text-white py-4 rounded-xl font-bold shadow-lg mb-3">Saya Sudah Bayar</button>
+                            <button onclick="navigate('menu')" class="text-slate-400 text-sm">Batal</button>
+                        </div>
+                    `;
+                    break;
+
+                case 'staff-dashboard':
+                    container.innerHTML = `
+                        <header class="p-6 bg-slate-800 text-white sticky top-0 z-10 flex justify-between items-center">
+                            <div>
+                                <h2 class="font-bold text-lg">Dashboard Staf</h2>
+                                <p class="text-[10px] text-slate-400 uppercase">Monitoring Transaksi</p>
+                            </div>
+                            <button onclick="logout()" class="bg-white/10 px-4 py-2 rounded-lg text-xs">Logout</button>
+                        </header>
+                        <div class="p-4">
+                            <h3 class="font-bold text-slate-600 mb-4 flex items-center">
+                                <i class="fas fa-receipt mr-2"></i> Pesanan Masuk (QRIS)
+                            </h3>
+                            <div class="space-y-4">
+                                ${state.transactions.length === 0 ? `
+                                    <div class="text-center py-20 text-slate-400">
+                                        <i class="fas fa-inbox text-4xl mb-4 opacity-20"></i>
+                                        <p>Belum ada transaksi hari ini</p>
+                                    </div>
+                                ` : state.transactions.map((t, idx) => `
+                                    <div class="bg-white border rounded-2xl p-4 shadow-sm">
+                                        <div class="flex justify-between items-start mb-2">
+                                            <span class="font-bold text-blue-600">Meja ${t.table}</span>
+                                            <span class="text-[10px] text-slate-400">${t.time}</span>
+                                        </div>
+                                        <div class="text-sm space-y-1 mb-3">
+                                            ${t.items.map(i => `<div class="flex justify-between"><span>${i.name} x${i.qty}</span></div>`).join('')}
+                                        </div>
+                                        <div class="flex justify-between items-center pt-2 border-t">
+                                            <span class="text-xs text-green-600 bg-green-50 px-2 py-1 rounded">Dibayar QRIS</span>
+                                            <span class="font-bold text-lg text-slate-800">Rp ${t.total.toLocaleString()}</span>
+                                        </div>
+                                    </div>
+                                `).reverse().join('')}
+                            </div>
+                        </div>
+                    `;
+                    break;
+            }
+        }
+
+        // Logika Aplikasi
+        function navigate(view) {
+            state.view = view;
+            render();
+        }
+
+        function loginCustomer() {
+            const table = document.getElementById('table-number').value;
+            state.user = { type: 'customer', table: table };
+            state.view = 'menu';
+            render();
+        }
+
+        function loginStaff() {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+            if(user === 'admin' && pass === 'admin') {
+                state.user = { type: 'staff', name: 'Admin' };
+                state.view = 'staff-dashboard';
+                render();
+            } else {
+                showMessage("Username/Password salah!", "bg-red-500");
+            }
+        }
+
+        function addToCart(id) {
+            const item = menuItems.find(i => i.id === id);
+            const inCart = state.cart.find(i => i.id === id);
+            if(inCart) {
+                inCart.qty++;
+            } else {
+                state.cart.push({ ...item, qty: 1 });
+            }
+            render();
+        }
+
+        function confirmPayment() {
+            const total = state.cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const newTransaction = {
+                table: state.user.table,
+                items: [...state.cart],
+                total: total,
+                time: new Date().toLocaleTimeString('id-ID'),
+                status: 'Paid'
+            };
+            
+            state.transactions.push(newTransaction);
+            localStorage.setItem('resto_transactions', JSON.stringify(state.transactions));
+            
+            state.cart = [];
+            showMessage("Pembayaran Berhasil! Pesanan sedang diproses.", "bg-green-600");
+            setTimeout(() => {
+                state.view = 'menu';
+                render();
+            }, 2000);
+        }
+
+        function logout() {
+            state.user = null;
+            state.cart = [];
+            state.view = 'landing';
+            render();
+        }
+
+        function showMessage(msg, colorClass) {
+            const div = document.createElement('div');
+            div.className = `fixed top-10 left-1/2 -translate-x-1/2 ${colorClass} text-white px-6 py-3 rounded-full shadow-2xl z-[100] animate-bounce`;
+            div.innerText = msg;
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 2500);
+        }
+
+        // Start
+        window.onload = render;
+    </script>
+</body>
+  </html>
